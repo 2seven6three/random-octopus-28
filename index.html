@@ -54665,7 +54665,7 @@ function convert_string_to_hex(string) {
 </script>
 	
 	
-<div id=bar><span class=e><button id=tsel title="V">↖ Select / Move</button><button id=tput title="B">✚ Place</button><button id=tera title="E">⌫ Erase</button>|<button id=undo>↶ Undo</button><button id=redo>↷ Redo</button>|<button id=zo>−</button><button id=zi>+</button><button id=fit>Fit</button>|<button id=exp>Export</button><button id=imp>Import</button><button id=clr>New</button>|</span><button id=play>▶ Play</button><select id=mode><option>Regular<option>Hitbox<option>No clip</select><select id=skin></select><small id=note></small></div>
+<div id=bar><span class=e><button id=tsel title="V">↖ Select / Move</button><button id=tput title="B">✚ Place</button><button id=tera title="E">⌫ Erase</button>|<button id=undo>↶ Undo</button><button id=redo>↷ Redo</button>|<button id=zo>−</button><button id=zi>+</button><button id=fit>Fit</button>|<button id=exp>Export</button><button id=imp>Import</button><button id=clr>New</button>|<button id=builder>Builder</button>|</span><button id=play>▶ Play</button><select id=mode><option>Regular<option>Hitbox<option>No clip</select><select id=skin></select><small id=note></small></div>
 <div id=ed><div class=side><input id=find placeholder="Search objects…"><div id=tabs></div><div id=pal></div></div><canvas id=cv></canvas>
 <div class=side><details open><summary><b>How to build</b></summary><ol><li>Pick a tab, then an object</li><li>Click or drag on the level</li><li>Select / Move to change it</li><li>Press Play to test</li></ol></details><div id=help></div><div id=form></div><details><summary>Level settings</summary><label>Name<input id=nm value="My Level"></label><label>Width<input id=W type=number value=1700></label><label>Height<input id=H type=number value=640></label><label>Grid snap<input id=sn type=number value=16></label><label>Gravity<input id=grav type=number value=1500></label><label>Slide time<input id=st type=number step=.1 value=.8></label><label>Slide cooldown<input id=sr type=number step=.1 value=.5></label><label>Copy a game level<select id=tpl><option value="">Choose…</select></label></details><input id=file type=file accept=.json hidden></div></div>
 <style>#bar{position:fixed;top:0;left:0;right:0;z-index:10;display:flex;flex-wrap:wrap;gap:4px;padding:5px;background:#222;color:#fff;font:14px sans-serif;align-items:center;min-height:30px}#bar.playing{right:auto;left:40%;top:4px}#bar.playing .e{display:none}#bar button,#bar select,.side button{font-size:14px;padding:5px 9px;cursor:pointer}.on{background:#fc4!important}
@@ -54904,5 +54904,11 @@ const open=document.createElement('button');open.className='e';open.textContent=
 dlg.addEventListener('keydown',e=>e.stopPropagation());
 const wait=setInterval(async()=>{if($('play').disabled)return;clearInterval(wait);try{const sdk=await window.Wavedash;if(sdk){W=sdk;status='Connected to Wavedash'}}catch(e){console.warn(e)}},200)})();
 </script>
+<script>
+document.getElementById("builder")?.addEventListener("click", () => {
+  window.open("builder.html", "_blank", "noopener");
+});
+</script>
+<script src="ovo-level-editor.js"></script>
 </body>
 </html>

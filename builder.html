@@ -1,0 +1,49 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>OvO Level Builder</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:#11141c;color:#e8eaf0;font:13px system-ui}
+header{display:flex;flex-wrap:wrap;gap:5px;padding:6px;background:#1b1f2a;align-items:center}
+button,select,input,textarea{background:#272d3d;color:inherit;border:1px solid #3a4258;border-radius:5px;padding:4px 7px;font:inherit}
+button{cursor:pointer}.on{background:#ffc94a;color:#111}
+main{flex:1;display:flex;min-height:0}
+aside{width:230px;overflow:auto;padding:7px;background:#1b1f2a}
+#mid{flex:1;position:relative;min-width:0}
+iframe,canvas{position:absolute;inset:0;width:100%;height:100%;border:0}
+canvas{background:#777}
+#pal{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#pal button{height:62px;font-size:11px;overflow:hidden}
+#pal canvas{position:static;width:44px;height:30px;display:block;margin:auto;background:#aaa}
+label{display:flex;justify-content:space-between;gap:5px;margin:4px 0}
+label input,label select{width:110px}
+textarea{width:100%;height:220px;font:11px monospace}
+</style>
+<header>
+  <button id="new">New</button>
+  <select id="load"><option value="">Load game level...</option></select>
+  <button id="save">Save</button>
+  <button id="imp">Import</button>
+  <button id="exp">Export</button>
+  <button id="undo">Undo</button>
+  <button id="redo">Redo</button>
+  <button id="fit">Fit</button>
+  Snap <input id="snap" type="number" value="8" min="1" style="width:55px">
+  <label style="margin:0">Skin <select id="skin"></select></label>
+  <button id="play" disabled>Loading game...</button>
+  <span id="note"></span>
+  <input id="file" type="file" accept=".json" hidden>
+</header>
+<main>
+  <aside>
+    <input id="q" placeholder="Search objects" style="width:100%">
+    <p>Layer <select id="layer"></select></p>
+    <div id="pal"></div>
+  </aside>
+  <div id="mid">
+    <iframe id="game" src="index.html"></iframe>
+    <canvas id="cv"></canvas>
+  </div>
+  <aside id="form"></aside>
+</main>
+<script src="builder.js"></script>
