@@ -1,49 +1,15 @@
-<!doctype html>
-<meta charset="utf-8">
-<title>OvO Level Builder</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;height:100vh;display:flex;flex-direction:column;background:#11141c;color:#e8eaf0;font:13px system-ui}
-header{display:flex;flex-wrap:wrap;gap:5px;padding:6px;background:#1b1f2a;align-items:center}
-button,select,input,textarea{background:#272d3d;color:inherit;border:1px solid #3a4258;border-radius:5px;padding:4px 7px;font:inherit}
-button{cursor:pointer}.on{background:#ffc94a;color:#111}
-main{flex:1;display:flex;min-height:0}
-aside{width:230px;overflow:auto;padding:7px;background:#1b1f2a}
-#mid{flex:1;position:relative;min-width:0}
-iframe,canvas{position:absolute;inset:0;width:100%;height:100%;border:0}
-canvas{background:#777}
-#pal{display:grid;grid-template-columns:1fr 1fr;gap:4px}
-#pal button{height:62px;font-size:11px;overflow:hidden}
-#pal canvas{position:static;width:44px;height:30px;display:block;margin:auto;background:#aaa}
-label{display:flex;justify-content:space-between;gap:5px;margin:4px 0}
-label input,label select{width:110px}
-textarea{width:100%;height:220px;font:11px monospace}
+<!doctype html><meta charset=utf-8><title>OvO Level Builder</title>
+<style>*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;flex-direction:column;background:#bbb;color:#000;font:13px sans-serif}
+header{display:flex;flex-wrap:wrap;gap:4px;padding:5px;background:#222;color:#fff;align-items:center}button,select,input,textarea{font:inherit}header button,header select{font-size:14px;padding:5px 9px;cursor:pointer}.on{background:#fc4!important}
+main{flex:1;display:flex;min-height:0}aside{width:250px;flex:none;overflow:auto;padding:8px;background:#fff}#mid{flex:1;position:relative;min-width:0}iframe,canvas{position:absolute;inset:0;width:100%;height:100%;border:0}canvas{background:#999;touch-action:none}
+#tabs{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0}#pal{display:grid;grid-template-columns:1fr 1fr;gap:5px}#pal button{height:72px;font-size:11px;overflow:hidden;cursor:pointer}#pal canvas{position:static;width:60px;height:40px;display:block;margin:auto;background:#ddd}
+#help:not(:empty){background:#eef;padding:6px;margin:6px 0}label{display:flex;justify-content:space-between;gap:5px;margin:4px 0}label input{width:110px}textarea{width:100%;height:220px;font:11px monospace}
+#library{position:fixed;inset:0;z-index:20;overflow:auto;padding:24px 4vw;background:#eef0f5}#library[hidden]{display:none}#library button{cursor:pointer;border:0;border-radius:10px;background:#fff;padding:10px 14px;box-shadow:0 1px 4px #0003}
+.head{display:flex;gap:10px;align-items:center;margin-bottom:18px}.head h2{margin:0 auto 0 0}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px}
+#library .card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;aspect-ratio:1/1;min-width:0}#library .card:hover{outline:3px solid #48f}.card img{width:100%;flex:1;min-height:0;object-fit:contain;background:#ddd}.big{font-size:56px}#library .add{border:3px dashed #999;background:transparent;box-shadow:none}
+.detail{display:flex;gap:20px;align-items:flex-start}.detail>img{flex:1;min-width:0;background:#fff;border-radius:12px;box-shadow:0 1px 6px #0003}.detail>div{display:flex;flex-direction:column;gap:12px;width:230px}#library .main{background:#2a5;color:#fff;font-size:18px}#library .danger{color:#c22}
 </style>
-<header>
-  <button id="new">New</button>
-  <select id="load"><option value="">Load game level...</option></select>
-  <button id="save">Save</button>
-  <button id="imp">Import</button>
-  <button id="exp">Export</button>
-  <button id="undo">Undo</button>
-  <button id="redo">Redo</button>
-  <button id="fit">Fit</button>
-  Snap <input id="snap" type="number" value="8" min="1" style="width:55px">
-  <label style="margin:0">Skin <select id="skin"></select></label>
-  <button id="play" disabled>Loading game...</button>
-  <span id="note"></span>
-  <input id="file" type="file" accept=".json" hidden>
-</header>
-<main>
-  <aside>
-    <input id="q" placeholder="Search objects" style="width:100%">
-    <p>Layer <select id="layer"></select></p>
-    <div id="pal"></div>
-  </aside>
-  <div id="mid">
-    <iframe id="game" src="index.html"></iframe>
-    <canvas id="cv"></canvas>
-  </div>
-  <aside id="form"></aside>
-</main>
-<script src="builder.js"></script>
+<header><button id=tsel title=V>↖ Select / Move</button><button id=tput title=B>✚ Place</button><button id=tera title=E>⌫ Erase</button>|<button id=undo>↶ Undo</button><button id=redo>↷ Redo</button>|<button id=zo>−</button><button id=zi>+</button><button id=fit>Fit</button>|<button id=exp>Export</button><button id=imp>Import</button><button id=new>New</button><select id=load><option value="">Copy a game level…</option></select>|<button id=grid>Grid</button><label style=margin:0>Snap <input id=snap type=number value=16 min=1 style=width:52px></label><button id=rec style="background:#d22;color:#fff">● Record ghost</button><button id=play disabled>Loading game…</button>Mode<select id=mode><option>Regular<option>Hitbox<option>No clip</select>Skin<select id=skin></select>|<button id=lib style="background:#48f;color:#fff">▦ Library</button><button id=save>Save version</button><label style=margin:0><input id=trig type=checkbox checked style=width:auto>Show triggers</label><b id=title></b><button id=crash>Crash-test export</button><b id=note style=color:#fc4></b><small style=margin-left:auto>version 10</small><input id=file type=file accept=.json hidden></header>
+<main><aside><input id=q placeholder="Search objects…" style=width:100%><div id=tabs></div><div id=pal></div></aside><div id=mid><iframe id=game src=index.html></iframe><canvas id=cv></canvas></div>
+<aside><details open><summary><b>How to build</b></summary><ol><li>Pick a tab, then an object<li>Click or drag on the level<li>Select / Move to change it<li>Press Play to test</ol><b>Ghosts:</b> place a Ghost, select it, press Record, play the route, press Esc. Drag it to move the route; copy and delete it like anything else.</details><div id=help></div><p><label>Layer <select id=layer></select></label><label>Hide other layers<input id=solo type=checkbox style=width:auto></label><div id=form></div></aside></main>
+<dialog id=hist style="width:720px;max-width:95vw;max-height:90vh"></dialog><div id=library hidden></div><script src=builder.js></script>

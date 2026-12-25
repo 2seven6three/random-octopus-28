@@ -1,371 +1,193 @@
-const $ = (id) => document.getElementById(id);
-const cv = $("cv");
-const ctx = cv.getContext("2d");
-const NAMES = {
-  Player: "Player",
-  Flag: "Finish flag",
-  Solid: "Solid",
-  Spike: "Spike",
-  JumpThrough: "Jump-through",
-  GroundPoundSolid: "Ground-pound floor",
-  RocketLauncher: "Rocket turret",
-  JumpBoost: "Jump pad",
-  Portal: "Portal",
-  Text: "Text",
-};
+const $=i=>document.getElementById(i),cv=$('cv'),g=cv.getContext('2d'),note=t=>$('note').textContent=t;
+const NAMES={t45:'Player start',t47:'Finish flag',t54:'Solid',t70:'Wall solid',t59:'Solid 2',t62:'Solid 3',t51:'Red moving solid',t55:'Ground-pound floor',t48:'Jump-through',t71:'Side jump-through',t50:'Spike',t61:'White spike',t58:'Rocket turret',t72:'Kill zone',t46:'Jump pad',t65:'Portal',t52:'Button',t53:'Moving area',t67:'Gravity zone',t73:'Camera zoom',t49:'Text',t60:'White text',t68:'Subtitle',t64:'Level number',t56:'Level name + ghost',t63:'Coin',t170:'Black overlay',t215:'Fading veil',t174:'Sign',t175:'Black box',ghost:'Ghost start'};
+const VARS={t46:['Force','Stop momentum (0/1)'],t50:[],t52:['Button ID','Unpressed (1)','Draw behind (0/1)'],t53:['Parent setting','Circles a parent (0/1)','Orbit setting A','Orbit setting B','Orbit setting C','Button ID','Carry contents (0/1)'],t58:['Setting 1','Projectile speed'],t65:['ID','Target ID','Force exit angle (0/1)','Exit angle','Force exit speed (0/1)','Exit speed','Inverse (0/1)'],t73:['Zoom','Seconds to zoom','Once only (0/1)'],t72:['Setting 1','Setting 2'],t63:['Coin ID'],t56:['Level name','Ghost recording','Setting 3']};
+// behaviour fields: [behaviour index, property index, label]
+const BEH={t53:[[1,1,'Starts by itself (0/1)'],[1,3,'Repeats (0 = forever)'],[1,4,'Path'],[1,5,'Speed'],[1,8,'Turn speed']],t58:[[1,0,'Range'],[1,1,'Seconds per shot'],[1,3,'Turn speed'],[1,6,'Behaviour projectile speed']]};
+let P={},lv,sel=[],cam={x:0,y:0,z:.5},past=[],future=[],drag,clip=[],hover={x:0,y:0},tool,playing=false,rec,dirty=false,F,imgs={},last='';
+const name=t=>NAMES[t]||'Object '+t,clone=structuredClone,objs=()=>lv.layers.flatMap(l=>l[14].map(o=>({o,l})));
+const img=src=>imgs[src]||(imgs[src]=Object.assign(new Image(),{src,onload:()=>palette()}));
+const step=v=>{const s=+$('snap').value||1;return Math.round(v/s)*s};
+const body=Object.assign(new Image(),{src:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACUAAABICAYAAABx9DyHAAACQklEQVR4nO2YT67CIBDGGWNClx7DW/RK3kCv5hHcufQILFy40MxbvNeXgvz5YKBi0i/poikDP4bpMEDMrEpERElDZqaivlEoBCKmHMAkVAgGmQzROwcCF4VygQRLnQW2RYBKYUq1WWIQZrYmlopP7/K19BKylBSbQatlS4H9Q+UC+f4sV4mfKAjmDfRQZwiIr72vv5kz3r5t/z4k1ymQc6C2RIR4nidvWZ5CBkHizInTKBgzv00iKyWUBH6JzWa323HMODeOamiR5DkpNMF5BjDGMAwlyVm5tot6CtUKhWqFQpWEiu1RqHJtN8YYkg5aW8FyuIVSu8a0IWfFVIk3S2wsT4Xqn/lOjlQMkjJHqUDlWXtzRirQZOUZq31yAHPKYetb1wcHx6ifI1ZrMOcnCa5fMCXMjYho0eS6SPLMveD4vqsgZ4B+Ls2Chg2vF4vqqdPplAQ6Ho8lXSulhIHe6qz4nZXnJwQtnxtDt9staYO0CWq6j4w9SimeP+M48q+pX1MbpG/fk3VsX+qWuMuYWqFQrVCo4G2muyJvHEfrfRiGpA3SJiQI6nw+W+8upE/3+72MSIExpbW2kufz+UzaIG1EUO5SSAZEJKqnWgV/lZTgg3u9XsX9iaDcTTo37kRQXcbUMAzWEnUBdTgclDHm//16varL5RK12e/3zaGsSEaOWBKoLjfkLqGqJE/fJa1EVTyVuh/NVbXk6W7aj8fjM1BzuQm2C6iaWqFQFUFJ6m9E1aC01ta7JNCrVZ5aa+tdAvUDvS3H+C0kBdkAAAAASUVORK5CYII='});let skins=[],dbg=false;const skin=()=>skins[$('skin').value];
+// the game's own bitmap font; each letter is spaced by the width of its ink
+const glyphs={};function measure(f,cw,ch){const c=document.createElement('canvas');c.width=f.width;c.height=f.height;const x=c.getContext('2d');x.drawImage(f,0,0);const d=x.getImageData(0,0,f.width,f.height).data,out=[];for(let n=0;n<(f.width/cw|0)*(f.height/ch|0);n++){const gx=n%(f.width/cw|0)*cw,gy=(n/(f.width/cw|0)|0)*ch;let a=cw,b=-1;for(let i=0;i<cw;i++)for(let j=0;j<ch;j++)if(d[((gy+j)*f.width+gx+i)*4+3]>40){a=Math.min(a,i);b=Math.max(b,i)}out.push(b<0?[gx,gy,0,cw/2]:[gx+a,gy,b-a+1,b-a+3])}return out}
+function write(o,t,x,y,W,H){const p=P[o[1]],f=img(p.tile),[cw,ch,set]=o[5];if(!f.width)return;const m=glyphs[p.tile]||(glyphs[p.tile]=measure(f,cw,ch)),k=o[5][4]||1,list=[...String(t)].map(c=>m[set.indexOf(c)]||[0,0,0,cw/2]);let cx=x+(W-list.reduce((s,q)=>s+q[3]*k,0))*(o[5][6]||0)/100;const cy=y+(H-ch*k)*(o[5][7]||0)/100;for(const[sx,sy,w,adv]of list){if(w)g.drawImage(f,sx,sy,w,ch,cx,cy,w*k,ch*k);cx+=adv*k}}
+function person(x,y,w,h){const s=skin(),i=s&&img(s.icon);if(body.width)g.drawImage(body,x,y,w,h);if(s?.skin&&i.width)g.drawImage(i,x,y,w,w)}
+const META={"t45":["Start point","Where you spawn. Click the level to move it","Basics"],"t54":["Ground","Solid block","Ground"],"t47":["Finish flag","Ends the level","Basics"],"t63":["Coin","Collectible","Basics"],"t48":["Platform","Jump up through it","Ground"],"t50":["Spike","Deadly","Hazards"],"t46":["Jump pad","Launches you","Movement"],"t53":["Moving area","Moves what is inside it","Movement"],"t52":["Button","Triggers things with the same ID","Triggers"],"t70":["Wall ground","Tall ground","Ground"],"t174":["decor","","Decoration"],"t175":["sprite2","","Decoration"],"t61":["White spike","Deadly","Hazards"],"t55":["Breakable floor","Ground pound to break","Ground"],"t51":["Red moving ground","Use with a moving area","Ground"],"t58":["Rocket turret","Fires rockets","Hazards"],"t59":["Ground 2","Solid block","Ground"],"t62":["Ground 3","Solid block","Ground"],"t71":["Side platform","Vertical one-way piece","Ground"],"t65":["Portal","Set each Target to the other portal’s ID","Movement"],"t184":["sprite4","","Decoration"],"t186":["sprite6","","Decoration"],"t202":["decor2","","Decoration"],"t67":["Gravity zone","Changes gravity","Movement"],"t72":["No-entry zone","Restricted area","Movement"],"t219":["tiledbackground6","","Decoration"],"t73":["Camera zoom","Zooms when you enter. -1 keeps zoom","Triggers"],"t217":["particlesbg2","","Decoration"],"t218":["tiledbackground5","","Decoration"],"t216":["tiledbackground","","Decoration"],"t220":["particles2","","Decoration"],"t74":["solidmove","","Decoration"],"t214":["sprite10","","Decoration"],"t199":["frank_1","","Decoration"],"t164":["skin23","","Decoration"],"t69":["Coin","Collectible","Basics"],"t49":["Text","A message in the level","Decoration"],"t56":["layoutnameholder","","Decoration"],"t57":["rocket","","Menu art"],"t64":["Level number","Big number behind the level. Edit its Text","Basics"],"t68":["Level name","Shows the level name. Edit it here or in Level settings","Basics"],"t75":["uidirectionbtn","","Decoration"],"t76":["menubutton","","Decoration"],"t77":["titlelogo","","Decoration"],"t80":["listsubitembtn","","Menu art"],"t87":["particlesbg","","Menu art"],"t94":["sprite","","Menu art"],"t95":["particles","","Menu art"],"t97":["listitem","","Menu art"],"t102":["checkbox","","Menu art"],"t104":["sliderbar","","Menu art"],"t109":["loadinganim","","Menu art"],"t110":["fakeparseimage","","Menu art"],"t112":["menubutton2","","Menu art"],"t114":["adblocksign","","Menu art"],"t118":["blobloader","","Menu art"],"t119":["sliderbar","","Menu art"],"t120":["menubutton3","","Menu art"],"t125":["levelbutton","","Decoration"],"t138":["inputdisplay","","Decoration"],"t139":["skin1","","Menu art"],"t140":["skin3","","Menu art"],"t141":["skin2","","Menu art"],"t142":["skin4","","Menu art"],"t143":["skin5","","Menu art"],"t144":["skin6","","Menu art"],"t145":["skin7","","Menu art"],"t146":["skin8","","Menu art"],"t147":["skin9","","Menu art"],"t148":["skin10","","Menu art"],"t149":["skin11","","Menu art"],"t150":["skin12","","Menu art"],"t151":["skin13","","Menu art"],"t152":["skin14","","Menu art"],"t153":["skin15","","Menu art"],"t154":["pulse","","Menu art"],"t156":["skin17","","Menu art"],"t157":["skin18","","Menu art"],"t158":["skin19","","Menu art"],"t159":["skin16","","Menu art"],"t160":["cmgskin","","Menu art"],"t161":["skin20","","Menu art"],"t162":["skin21","","Menu art"],"t163":["skin22","","Menu art"],"t165":["skin24","","Menu art"],"t166":["skin25","","Menu art"],"t167":["triggerarea","","Menu art"],"t168":["triggerarea","","Menu art"],"t173":["border","","Menu art"],"t176":["vector","","Menu art"],"t177":["splashscreen","","Menu art"],"t181":["camera","","Decoration"],"t182":["background","","Decoration"],"t204":["bannercontainer","","Decoration"],"t206":["runningcanvas","","Decoration"],"t208":["languageflag","","Menu art"],"t209":["languagebutton","","Menu art"],"t210":["languageflag","","Menu art"],"t211":["languagebutton2","","Menu art"],"t221":["sprite11","","Menu art"],"t234":["skin29","","Menu art"],"t235":["skin30","","Menu art"],"t236":["skin31","","Menu art"],"t237":["skin32","","Menu art"],"t188":[null,"","Decoration"],"t45":[null,"","Decoration"],"t84":[null,"","Decoration"],"t85":[null,"","Decoration"],"t86":[null,"","Decoration"],"t179":[null,"","Decoration"],"t88":[null,"","Decoration"],"t89":[null,"","Decoration"],"t113":[null,"","Decoration"],"t90":[null,"","Decoration"],"t91":[null,"","Decoration"],"t92":[null,"","Decoration"],"t93":[null,"","Decoration"],"t115":[null,"","Decoration"],"t131":[null,"","Decoration"],"t170":[null,"","Decoration"],"t60":[null,"","Decoration"],"t215":[null,"","Decoration"],"t126":[null,"","Decoration"],"t127":[null,"","Decoration"],"t129":[null,"","Decoration"],"t183":[null,"","Decoration"],"t130":[null,"","Decoration"],};
+for(const t in META)if(META[t][0])NAMES[t]=META[t][0];
+NAMES.ghost='Ghost';
+const cat=t=>t=='ghost'?'Basics':META[t]?.[2]||'Decoration';let tab='Basics',picked,erasing=false,grid=false;const keysDown={};
+function paint(c,o,w,h,x,y){const p=P[o[1]];if(!p)return;if(p.tile){const i=img(p.tile);if(!i.width)return;c.save();c.translate(x,y);c.fillStyle=c.createPattern(i,'repeat');c.fillRect(0,0,w,h);c.restore()}else if(p.fr){const f=p.fr,i=img(f[0]);if(i.width)c.drawImage(i,f[2],f[3],f[4],f[5],x,y,w,h)}}
+function draw(once){if(once!==true)requestAnimationFrame(draw);if(playing||!lv)return;cv.width=cv.clientWidth;cv.height=cv.clientHeight;g.setTransform(cam.z,0,0,cam.z,-cam.x*cam.z,-cam.y*cam.z);g.fillStyle='#fff';g.fillRect(0,0,lv.width,lv.height);
+for(const l of lv.layers){if($('solo').checked&&l[0]!=$('layer').value)continue;for(const o of l[14]){if(!$('trig').checked&&hidden(o))continue;const n64=o[1]=='t68'&&objs().find(q=>q.o[1]=='t64')?.o[0];const w=n64?[n64[0]-n64[8]*n64[3],n64[1]+(1-n64[9])*n64[4],0,n64[3],32,0,0,1,0,0]:o[0],[x,y,,W,H,,a,al,hx,hy]=w;g.save();g.translate(x,y);g.rotate(a);const bx=-hx*W,by=-hy*H;g.globalAlpha=Math.max(al,.15);if(o[1]=='ghost'){g.globalAlpha=.4;person(bx,by,W,H);if(sel.includes(o)&&o[6]){g.globalAlpha=1;g.strokeStyle='#c2f';g.lineWidth=2/cam.z;g.beginPath();o[6].forEach(([x,y])=>g.lineTo(x,y));g.stroke()}}else if(o[1]=='t45')person(bx,by,W,H);else if(isText(o)||o[1]=='t68')write(o,label(o),bx,by,W,H);else if(!['t64','t56'].includes(o[1]))paint(g,o,W,H,bx,by);g.globalAlpha=1;
+if($('mode').value=='Hitbox'){g.strokeStyle='#000';g.lineWidth=1/cam.z;const poly=P[o[1]]?.fr?.[10];if(poly?.length){g.beginPath();for(let i=0;i<poly.length;i+=2)g.lineTo(poly[i]*W+bx+(P[o[1]].fr[7]??0)*W,poly[i+1]*H+by+(P[o[1]].fr[8]??0)*H);g.closePath();g.stroke()}else g.strokeRect(bx,by,W,H)}
+if(o[1]=='t64'){g.fillStyle='#aaa';g.font='bold '+H*.8+'px monospace';g.fillText(label(o),bx,by+H*.8)}
+if(['t53','t67','t72','t73','t215','t56'].includes(o[1])){g.strokeStyle='#7c3aed';g.lineWidth=2/cam.z;g.strokeRect(bx,by,W,H);g.fillStyle='#4c1d95';g.font=11/cam.z+'px sans-serif';g.fillText(name(o[1]),bx,by)}
+const tint=o[1]=='t65'&&w[12]?.[0];if(tint){g.strokeStyle=`rgb(${tint.slice(3,6)})`;g.lineWidth=4;g.strokeRect(bx-3,by-3,W+6,H+6)}
+if(sel.includes(o)){g.strokeStyle='#f60';g.lineWidth=2/cam.z;g.strokeRect(bx,by,W,H);if(sel.length==1)g.fillRect(bx+W-5/cam.z,by+H-5/cam.z,10/cam.z,10/cam.z)}g.restore()}}
+if(grid){const n=Math.max(+$('snap').value||16,16);g.strokeStyle='#0002';g.lineWidth=1/cam.z;g.beginPath();for(let x=0;x<=lv.width;x+=n){g.moveTo(x,0);g.lineTo(x,lv.height)}for(let y=0;y<=lv.height;y+=n){g.moveTo(0,y);g.lineTo(lv.width,y)}if(lv.width/n<800&&lv.height/n<800)g.stroke()}
 
-let level = null;
-let selected = null;
-let tool = null;
-let playing = false;
-let past = [];
-let future = [];
-let camera = { x: 0, y: 0, z: 0.5 };
-let drag = null;
-let hover = { x: 0, y: 0 };
-
-const clone = (value) => structuredClone(value);
-const snapshot = () => JSON.stringify(level);
-
-function push() {
-  if (!level) return;
-  past.push(snapshot());
-  if (past.length > 100) past.shift();
-  future = [];
-}
-
-function emptyLevel() {
-  return {
-    layout: { width: 1700, height: 640, name: "My Level", number: 1 },
-    player: { x: 160, y: 500, layer: "Layer 0", instVars: {} },
-    layers: { "Layer 0": { Solid: [{ x: 0, y: 576, width: 1700, height: 64 }], Player: [{ x: 160, y: 500 }] } },
-  };
-}
-
-function normalize(value) {
-  if (value?.layout && value?.player && value?.layers) return value;
-  throw Error("This is not an OvO level JSON file");
-}
-
-function show(value) {
-  level = normalize(clone(value));
-  selected = null;
-  $("layer").replaceChildren(
-    ...Object.keys(level.layers).map((name) => new Option(name, name)),
-  );
-  $("layer").value = "Layer 0";
-  inspect();
-  fit();
-}
-
-function fit() {
-  if (!level) return;
-  camera.z = Math.min(
-    cv.clientWidth / level.layout.width,
-    cv.clientHeight / level.layout.height,
-  ) * 0.95 || 0.5;
-  camera.x = camera.y = -20;
-}
-
-function objectList() {
-  if (!level) return [];
-  const list = [];
-  for (const [layer, types] of Object.entries(level.layers)) {
-    for (const [type, objects] of Object.entries(types || {})) {
-      objects.forEach((object, index) => list.push({ object, type, layer, index }));
-    }
-  }
-  return list;
-}
-
-function point(event) {
-  return {
-    x: event.offsetX / camera.z + camera.x,
-    y: event.offsetY / camera.z + camera.y,
-  };
-}
-
-function hit(object, point) {
-  return (
-    point.x >= object.x &&
-    point.y >= object.y &&
-    point.x <= object.x + (object.width || 32) &&
-    point.y <= object.y + (object.height || 32)
-  );
-}
-
-function draw() {
-  requestAnimationFrame(draw);
-  if (!level) return;
-  cv.width = cv.clientWidth;
-  cv.height = cv.clientHeight;
-  ctx.setTransform(camera.z, 0, 0, camera.z, -camera.x * camera.z, -camera.y * camera.z);
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, level.layout.width, level.layout.height);
-
-  for (const entry of objectList()) {
-    if ($("layer") && $("layer").value && entry.layer !== $("layer").value) continue;
-    const object = entry.object;
-    ctx.fillStyle = entry.type === "Solid" ? "#555" :
-      entry.type === "Player" ? "#3b82f6" :
-      entry.type === "Flag" ? "#22c55e" :
-      entry.type === "Spike" ? "#ef4444" :
-      entry.type === "Portal" ? "#a855f7" : "#6b7280";
-    ctx.fillRect(
-      object.x,
-      object.y,
-      object.width || 32,
-      object.height || 32,
-    );
-  }
-
-  ctx.fillStyle = "#2563eb";
-  ctx.beginPath();
-  ctx.arc(level.player.x, level.player.y, 16, 0, Math.PI * 2);
-  ctx.fill();
-
-  if (selected) {
-    ctx.strokeStyle = "#f97316";
-    ctx.lineWidth = 2 / camera.z;
-    ctx.strokeRect(
-      selected.object.x,
-      selected.object.y,
-      selected.object.width || 32,
-      selected.object.height || 32,
-    );
-  }
-}
-
-function field(box, text, value, set) {
-  const label = document.createElement("label");
-  label.textContent = text;
-  const input = document.createElement("input");
-  input.type = typeof value === "number" ? "number" : "text";
-  input.value = value;
-  input.onchange = () => {
-    push();
-    set(typeof value === "number" ? Number(input.value) : input.value);
-    inspect();
-  };
-  label.append(input);
-  box.append(label);
-}
-
-function button(box, text, action) {
-  const element = document.createElement("button");
-  element.textContent = text;
-  element.onclick = action;
-  box.append(element, " ");
-}
-
-function inspect() {
-  const box = $("form");
-  box.replaceChildren();
-  if (!level) return;
-  if (!selected) {
-    const heading = document.createElement("h3");
-    heading.textContent = "Level";
-    box.append(heading);
-    field(box, "Width", level.layout.width, (value) => (level.layout.width = value));
-    field(box, "Height", level.layout.height, (value) => (level.layout.height = value));
-    field(box, "Name", level.layout.name || "", (value) => (level.layout.name = value));
-    field(box, "Player X", level.player.x, (value) => (level.player.x = value));
-    field(box, "Player Y", level.player.y, (value) => (level.player.y = value));
-    return;
-  }
-
-  const heading = document.createElement("h3");
-  heading.textContent = NAMES[selected.type] || selected.type;
-  box.append(heading);
-  button(box, "Delete", () => {
-    push();
-    level.layers[selected.layer][selected.type].splice(selected.index, 1);
-    selected = null;
-    inspect();
-  });
-  field(box, "X", selected.object.x, (value) => (selected.object.x = value));
-  field(box, "Y", selected.object.y, (value) => (selected.object.y = value));
-  field(box, "Width", selected.object.width || 32, (value) => (selected.object.width = value));
-  field(box, "Height", selected.object.height || 32, (value) => (selected.object.height = value));
-}
-
-function palette() {
-  const query = ($("q").value || "").toLowerCase();
-  const types = ["Solid", "Spike", "JumpThrough", "GroundPoundSolid", "RocketLauncher", "JumpBoost", "Portal", "Text", "Flag"];
-  $("pal").replaceChildren(
-    ...types
-      .filter((type) => (NAMES[type] || type).toLowerCase().includes(query))
-      .map((type) => {
-        const button = document.createElement("button");
-        button.textContent = NAMES[type] || type;
-        button.classList.toggle("on", tool === type);
-        button.onclick = () => {
-          tool = tool === type ? null : type;
-          palette();
-        };
-        return button;
-      }),
-  );
-}
-
-cv.oncontextmenu = (event) => event.preventDefault();
-cv.onpointerdown = (event) => {
-  cv.setPointerCapture(event.pointerId);
-  hover = point(event);
-  if (event.button) {
-    drag = { pan: [event.clientX, event.clientY] };
-    return;
-  }
-  if (tool) {
-    push();
-    const snap = Number($("snap").value) || 1;
-    const x = Math.round(hover.x / snap) * snap;
-    const y = Math.round(hover.y / snap) * snap;
-    const layer = $("layer").value;
-    level.layers[layer] ||= {};
-    const object = { x, y, width: 64, height: 64 };
-    level.layers[layer][tool] ||= [];
-    level.layers[layer][tool].push(object);
-    selected = {
-      object,
-      type: tool,
-      layer,
-      index: level.layers[layer][tool].length - 1,
-    };
-    tool = null;
-    palette();
-    inspect();
-    return;
-  }
-  const found = objectList()
-    .filter((entry) => $("layer").value ? entry.layer === $("layer").value : true)
-    .reverse()
-    .find((entry) => hit(entry.object, hover));
-  selected = found || null;
-  if (selected) {
-    drag = {
-      move: selected,
-      start: hover,
-      originalX: selected.object.x,
-      originalY: selected.object.y,
-    };
-  }
-  inspect();
-};
-
-cv.onpointermove = (event) => {
-  hover = point(event);
-  if (!drag) return;
-  if (drag.pan) {
-    camera.x -= (event.clientX - drag.pan[0]) / camera.z;
-    camera.y -= (event.clientY - drag.pan[1]) / camera.z;
-    drag.pan = [event.clientX, event.clientY];
-  } else if (drag.move) {
-    const snap = Number($("snap").value) || 1;
-    const dx = Math.round((hover.x - drag.start.x) / snap) * snap;
-    const dy = Math.round((hover.y - drag.start.y) / snap) * snap;
-    drag.move.object.x = drag.originalX + dx;
-    drag.move.object.y = drag.originalY + dy;
-  }
-};
-
-cv.onpointerup = () => {
-  if (drag?.move) {
-    // The first pointer-down is recorded as an undo snapshot by setting originals.
-  }
-  drag = null;
-};
-
-cv.onwheel = (event) => {
-  event.preventDefault();
-  const point = { x: event.offsetX, y: event.offsetY };
-  const before = {
-    x: point.x / camera.z + camera.x,
-    y: point.y / camera.z + camera.y,
-  };
-  camera.z = Math.min(10, Math.max(0.02, camera.z * (event.deltaY < 0 ? 1.15 : 0.87)));
-  camera.x = before.x - point.x / camera.z;
-  camera.y = before.y - point.y / camera.z;
-};
-
-$("new").onclick = () => {
-  push();
-  show(emptyLevel());
-};
-
-$("save").onclick = () => {
-  if (!level) return;
-  const saves = JSON.parse(localStorage.ovoBuilder || "{}");
-  const name = prompt("Name this level");
-  if (!name) return;
-  saves[name] = level;
-  localStorage.ovoBuilder = JSON.stringify(saves);
-  $("note").textContent = `Saved "${name}"`;
-};
-
-$("imp").onclick = () => $("file").click();
-$("file").onchange = async (event) => {
-  const file = event.target.files[0];
-  event.target.value = "";
-  if (!file) return;
-  try {
-    push();
-    show(JSON.parse(await file.text()));
-  } catch (error) {
-    $("note").textContent = "Could not import: " + error.message;
-  }
-};
-
-$("exp").onclick = () => {
-  if (!level) return;
-  const anchor = document.createElement("a");
-  anchor.href = URL.createObjectURL(new Blob([JSON.stringify(level)]));
-  anchor.download = "level.json";
-  anchor.click();
-};
-
-$("undo").onclick = () => {
-  if (!past.length) return;
-  future.push(snapshot());
-  level = JSON.parse(past.pop());
-  selected = null;
-  inspect();
-};
-$("redo").onclick = () => {
-  if (!future.length) return;
-  past.push(snapshot());
-  level = JSON.parse(future.pop());
-  selected = null;
-  inspect();
-};
-$("fit").onclick = fit;
-$("q").oninput = palette;
-
-$("play").onclick = () => {
-  if (!level) return;
-  const frame = $("game").contentWindow;
-  if (!playing) {
-    frame.ovoSet?.(level);
-  }
-  playing = !playing;
-  frame.postMessage(
-    {
-      isLevelEditor: true,
-      messageType: "startLevel",
-      level,
-    },
-    "*",
-  );
-  $("play").textContent = playing ? "■ Stop" : "▶ Play";
-};
-
-const boot = setInterval(() => {
-  const frame = $("game").contentWindow;
-  if (!frame.cr_getC2Runtime || !frame.cr_getC2Runtime()?.running_layout) return;
-  clearInterval(boot);
-  $("play").disabled = false;
-  $("play").textContent = "▶ Play";
-  show(frame.ovoGet?.() || emptyLevel());
-  palette();
-  draw();
-}, 200);
+if(drag?.box){g.strokeStyle='#06f';g.lineWidth=1.5/cam.z;g.strokeRect(drag.box.x,drag.box.y,hover.x-drag.box.x,hover.y-drag.box.y)}}
+const holder=()=>objs().find(q=>q.o[1]=='t56')?.o;
+// A ghost is a normal editor object; its route is kept in o[6], relative to where it stands.
+const newGhost=()=>[[0,0,0,32,64,0,0,1,.5,.5,0,0,[]],'ghost',0,[],[],[]];
+function unpack(j){const all_=j.layers.flatMap(l=>l[14]),h=all_.find(o=>o[1]=='t56'),first=h?.[3][1]?.[0],list=[...(first?[JSON.parse(first).data]:[]),...(j.ghosts||[])];
+let id=Math.max(0,...all_.map(o=>o[2]));for(const f of list){const o=newGhost(),x=f[0][0][0],y=f[0][1][0];o[0][0]=x;o[0][1]=y;o[2]=++id;o[6]=f.map(r=>[r[0][0]-x,r[1][0]-y,r[3][0],r[5][0]]);(j.layers.find(l=>l[0]=='Layer 0')||j.layers[0])[14].push(o)}
+if(first)h[3][1]=[''];delete j.ghosts;delete j.ghostAt;return j}
+function pack(j){const c=unpack(clone(j)),list=[];for(const l of c.layers){for(const o of l[14])if(o[1]=='ghost'&&o[6]?.length)list.push(o[6].map(([x,y,a,d])=>[[o[0][0]+x],[o[0][1]+y],[0],[a],[0],[d]]));l[14]=l[14].filter(o=>o[1]!='ghost')}
+const h=c.layers.flatMap(l=>l[14]).find(o=>o[1]=='t56');if(h)h[3][1]=[list.length?JSON.stringify({c2array:true,size:[list[0].length,6,1],data:list[0]}):''];c.ghosts=list.slice(h?1:0);return c}
+const isText=o=>typeof o[5]?.[2]=='string'&&o[5][2].length>20&&!['t64','t68'].includes(o[1]);
+const hidden=o=>o[1]!='t45'&&!isText(o)&&o[5]?.[0]===1;
+const label=o=>o[1]=='t64'?lv.numberText||(lv.source||'Level 2').split(' ')[1]:o[1]=='t68'?(objs().find(q=>q.o[1]=='t56')?.o[3][0][0]||''):(F?.lang?.[o[3][2]?.[0]]?.text||o[3][2]?.[0]||o[5][3]||'Text');
+const snapshot=()=>JSON.stringify(lv),push=(s=snapshot())=>{past.push(s);if(past.length>100)past.shift();future=[];dirty=true};
+const time=(a,b)=>{if(!a.length)return;b.push(snapshot());lv=JSON.parse(a.pop());sel=[];dirty=true;inspect()};
+function show(j){lv=unpack(j);sel=[];$('layer').replaceChildren(...lv.layers.map(l=>new Option(l[0])));$('layer').value='Layer 0';inspect();fit()}
+function fit(){cam.z=Math.min(cv.clientWidth/lv.width,cv.clientHeight/lv.height)*.95||.5;cam.x=cam.y=-20}
+function add(t,x,y){const p=P[t],o=clone(p.def);o[0][0]=x;o[0][1]=y;o[2]=Math.max(0,...objs().map(q=>q.o[2]))+1;if(t=='t56')o[3][1]=[''];(lv.layers.find(l=>l[0]==$('layer').value)||lv.layers[0])[14].push(o);return o}
+async function blank(){const j=await F.ovoLevels.read(1),l=j.layers.find(l=>l[0]=='Layer 0'),keep=l[14].filter(o=>o[1]=='t45'||o[1]=='t56');l[14]=keep;for(const q of j.layers)if(q!=l)q[14]=[];keep.forEach(o=>{if(o[1]=='t56'){o[3][0]=['My Level'];o[3][1]=['']}else{o[0][0]=160;o[0][1]=500}});delete j.source;for(let n=2;n<=99;n++){let s;try{s=await F.ovoLevels.read(n)}catch{continue}for(const q of s.layers)if(!j.layers.some(l=>l[0]==q[0])){q[14]=[];const after=s.order.slice(0,s.order.indexOf(q[0])).reverse().find(x=>j.order.includes(x));j.order=j.order.filter(x=>x!=q[0]);j.order.splice(after?j.order.indexOf(after)+1:0,0,q[0]);j.layers.push(q)}}j.layers.sort((a,b)=>j.order.indexOf(a[0])-j.order.indexOf(b[0]));const floor=clone(P.t54.def),fw=floor[0];fw[3]=1700;fw[4]=64;fw[0]=fw[8]*1700;fw[1]=576+fw[9]*64;floor[2]=1e6;l[14].push(floor);keep.forEach(o=>{if(o[1]=='t45')o[0][1]=544});Object.assign(j,{width:1700,height:640,nonworld:[]});return j}
+function field(box,text,v,set){const l=document.createElement('label');l.textContent=text;const i=document.createElement('input');i.value=v;i.type=typeof v=='number'?'number':'text';i.step='any';i.onchange=()=>{push();set(typeof v=='number'?+i.value:i.value);inspect()};l.append(i);box.append(l)}
+function button(box,t,f){const b=document.createElement('button');b.textContent=t;b.onclick=f;box.append(b,' ')}
+const bounds=()=>{const q=sel.map(o=>{const w=o[0];return[w[0]-w[8]*w[3],w[1]-w[9]*w[4],w[3],w[4]]}),x=Math.min(...q.map(a=>a[0])),y=Math.min(...q.map(a=>a[1]));return{x,y,w:Math.max(...q.map(a=>a[0]+a[2]))-x,h:Math.max(...q.map(a=>a[1]+a[3]))-y}};
+const remove=()=>{push();for(const l of lv.layers)l[14]=l[14].filter(o=>!sel.includes(o));sel=[];inspect()};
+const paste=(dx,dy)=>{push();let id=Math.max(0,...objs().map(q=>q.o[2]));sel=clip.map(c=>{const o=clone(c.o);o[2]=++id;o[0][0]+=dx;o[0][1]+=dy;(lv.layers.find(l=>l[0]==c.l)||lv.layers[0])[14].push(o);return o});inspect()};
+const copy=()=>clip=objs().filter(q=>sel.includes(q.o)&&q.o[1]!='t45').map(q=>({o:clone(q.o),l:q.l[0]}));
+function order(front){push();for(const l of lv.layers){const a=l[14].filter(o=>sel.includes(o)),b=l[14].filter(o=>!sel.includes(o));l[14]=front?[...b,...a]:[...a,...b]}}
+function inspect(){const box=$('form');box.replaceChildren();const h=t=>box.append(Object.assign(document.createElement('h3'),{textContent:t}));
+if(!sel.length){field(box,'Width',lv.width,v=>lv.width=v);field(box,'Height',lv.height,v=>lv.height=v);const n=objs().find(q=>q.o[1]=='t56'),pl=objs().find(q=>q.o[1]=='t45')?.o;h('Level settings');{const d=document.createElement('details'),a=document.createElement('textarea');d.innerHTML='<summary>All level settings</summary>';a.value=JSON.stringify({unbounded:lv.unbounded,order:lv.order,nonworld:lv.nonworld,layers:lv.layers.map(l=>[...l.slice(0,14),l[15]])});d.append(a);button(d,'Apply level settings',()=>{try{const j=JSON.parse(a.value),next=j.layers.map(l=>[...l.slice(0,14),lv.layers.find(x=>x[0]==l[0])?.[14]||[],l[14]]);push();Object.assign(lv,{unbounded:j.unbounded,order:j.order,nonworld:j.nonworld,layers:next});show(lv)}catch(e){note('Not valid: '+e.message)}});box.append(d)}if(n)field(box,'Name',n.o[3][0][0],v=>n.o[3][0][0]=v);if(pl){field(box,'Gravity',pl[4][0][4],v=>pl[4][0][4]=v);field(box,'Slide time',pl[3][5][0],v=>pl[3][5][0]=v);field(box,'Slide cooldown',pl[3][6][0],v=>pl[3][6][0]=v)}
+box.append(Object.assign(document.createElement('p'),{textContent:'Click: select. Drag empty space: box select. Right-drag: pan. Wheel: zoom. Arrows: 1 px (Shift 10). Ctrl+C, V, D, Z, Y.'}));return}
+h(sel.length>1?sel.length+' objects':name(sel[0][1]));button(box,'Delete',remove);button(box,'🎒 Add to backpack',stow);button(box,'Duplicate',()=>{copy();paste(32,32)});button(box,'Front',()=>order(1));button(box,'Back',()=>order(0));
+const b=bounds(),move=(k,d)=>sel.forEach(o=>o[0][k]+=d);
+if(sel.length>1){field(box,'Left',b.x,v=>move(0,v-b.x));field(box,'Top',b.y,v=>move(1,v-b.y));field(box,'Group width',b.w,v=>sel.forEach(o=>{const f=v/b.w;o[0][0]=b.x+(o[0][0]-b.x)*f;o[0][3]*=f}));field(box,'Group height',b.h,v=>sel.forEach(o=>{const f=v/b.h;o[0][1]=b.y+(o[0][1]-b.y)*f;o[0][4]*=f}));return}
+const o=sel[0],w=o[0];if(o[1]=='ghost'){button(box,'🎒 Add to backpack',stow);button(box,o[6]?'● Record again':'● Record',record);field(box,'X',w[0],v=>w[0]=v);field(box,'Y',w[1],v=>w[1]=v);box.append(Object.assign(document.createElement('p'),{textContent:o[6]?'Loops '+(o[6].length/60).toFixed(1)+' s. Drag it to move the whole route.':'Not recorded yet. Press Record.'}));return}[['X',0],['Y',1],['Width',3],['Height',4],['Opacity (0-1)',7]].forEach(([t,i])=>field(box,t,w[i],v=>w[i]=v));field(box,'Angle°',+(w[6]*180/Math.PI).toFixed(4),v=>w[6]=v*Math.PI/180);
+(VARS[o[1]]||[]).forEach((t,i)=>{if(o[3][i]&&!(o[1]=='t56'&&i==1))field(box,t,o[3][i][0],v=>o[3][i][0]=v)});
+for(const[bi,pi,t]of BEH[o[1]]||[])if(o[4][bi])field(box,t,o[4][bi][pi],v=>o[4][bi][pi]=v);
+const live=(t,v,set)=>{const l=document.createElement('label'),i=document.createElement('input');l.textContent=t;i.value=v;let first=true;i.oninput=()=>{if(first){push();first=false}set(i.value);dirty=true};l.append(i);box.append(l)};
+if(isText(o))live('Text',label(o),v=>{if(o[3][2])o[3][2][0]='';o[5][3]=v});
+if(o[1]=='t68'&&holder())live('Level name text',holder()[3][0][0],v=>holder()[3][0][0]=v);
+if(o[1]=='t64')live('Big number text',label(o),v=>lv.numberText=v);
+if(o[1]=='t65'){button(box,'Link to another portal',()=>{tool={link:o};note('Now click the second portal')});const t=w[12]?.[0];if(t){const c=document.createElement('input');c.type='color';c.value='#'+t.slice(3,6).map(v=>Math.round(v).toString(16).padStart(2,0)).join('');c.onchange=()=>{push();t.splice(3,3,...[1,3,5].map(i=>parseInt(c.value.substr(i,2),16)))};box.append(c)}}
+const d=document.createElement('details');d.innerHTML='<summary>All raw settings</summary>';const a=document.createElement('textarea');a.value=JSON.stringify({id:o[2],world:w,vars:o[3],behaviors:o[4],properties:o[5]});d.append(a);box.append(d);
+button(d,'Apply',()=>{try{const j=JSON.parse(a.value);push();o[2]=j.id??o[2];o[0]=j.world;o[3]=j.vars;o[4]=j.behaviors;o[5]=j.properties;inspect()}catch(e){note('Not valid: '+e.message)}})}
+function palette(){const q=$('q').value.toLowerCase(),all=['ghost',...Object.keys(P).filter(t=>t!='ghost'&&P[t])];
+$('tabs').replaceChildren(...['Basics','Ground','Hazards','Movement','Triggers','Decoration','Effects','Menu art',...new Set(all.map(cat)),'Backpack'].filter((c,i,a)=>a.indexOf(c)==i).map(c=>{const b=document.createElement('button');b.textContent=c;if(c==tab&&!q)b.className='on';b.onclick=()=>{tab=c;$('q').value='';palette()};return b}));
+if(tab=='Backpack'&&!q){$('pal').replaceChildren(...bagTiles());return}
+$('pal').replaceChildren(...all.filter(t=>q?name(t).toLowerCase().includes(q):cat(t)==tab).map(t=>{const b=document.createElement('button'),c=document.createElement('canvas');b.dataset.k=t;c.width=60;c.height=40;if(t=='ghost'){const x=c.getContext('2d');x.globalAlpha=.4;if(body.width)x.drawImage(body,20,0,20,40)}else if(t=='t45'){const k=g;if(body.width)c.getContext('2d').drawImage(body,20,0,20,40)}else if(P[t]){const w=P[t].def[0],z=Math.min(1,60/w[3],40/w[4]);paint(c.getContext('2d'),P[t].def,w[3]*z,w[4]*z,(60-w[3]*z)/2,(40-w[4]*z)/2)}b.append(c,name(t));if(tool==t)b.className='on';b.onclick=()=>{picked=t;$('help').textContent=META[t]?.[1]?name(t)+': '+META[t][1]:'';setTool(t)};return b}))}
+const bag=()=>JSON.parse(localStorage.ovoBackpack||'[]'),setBag=a=>localStorage.ovoBackpack=JSON.stringify(a);
+function stow(){copy();const items=clip.filter(c=>c.o[1]!='t56');if(!items.length)return note('Nothing to put in the backpack');const n=prompt('Name this backpack item','Item '+(bag().length+1))?.trim();if(!n)return;try{setBag([...bag(),{name:n,items}]);note('Added "'+n+'" to the backpack')}catch{note('Backpack is full')}tab='Backpack';palette()}
+function unpackBag(item,m){clip=clone(item.items);const left=Math.min(...clip.map(c=>c.o[0][0]-c.o[0][8]*c.o[0][3])),top=Math.min(...clip.map(c=>c.o[0][1]-c.o[0][9]*c.o[0][4]));paste(step(m.x-left),step(m.y-top))}
+function bagTiles(){const items=bag();if(!items.length)return[Object.assign(document.createElement('p'),{textContent:'Empty. Select objects, then press Add to backpack.'})];return items.map((it,i)=>{const d=document.createElement('div'),b=document.createElement('button'),x=document.createElement('button');b.textContent='🎒 '+it.name+' ('+it.items.length+')';b.style.width='100%';if(tool?.pack==it.name)b.className='on';b.onclick=()=>setTool({pack:it.name});x.textContent='✕ Remove';x.style.height='auto';x.onclick=()=>{if(confirm('Remove "'+it.name+'" from the backpack?')){setBag(bag().filter((_,k)=>k!=i));setTool(null)}};d.append(b,x);return d})}
+const pt=e=>({x:e.offsetX/cam.z+cam.x,y:e.offsetY/cam.z+cam.y});
+const local=(o,m)=>{const[x,y,,W,H,,a,,hx,hy]=o[0],dx=m.x-x,dy=m.y-y;return{x:dx*Math.cos(a)+dy*Math.sin(a)+hx*W,y:dy*Math.cos(a)-dx*Math.sin(a)+hy*H,W,H}};
+const under=m=>objs().filter(q=>$('trig').checked||!hidden(q.o)).filter(q=>!$('solo').checked||q.l[0]==$('layer').value).reverse().find(({o})=>{const p=local(o,m),d=3/cam.z;return p.x>=-d&&p.y>=-d&&p.x<=p.W+d&&p.y<=p.H+d})?.o;
+cv.oncontextmenu=e=>e.preventDefault();
+const eraseAt=m=>{const o=under(m);if(o&&o[1]!='t45'&&o[1]!='t56'){if(!drag.moved){push();drag.moved=1}for(const l of lv.layers)l[14]=l[14].filter(q=>q!=o);sel=[]}};
+function tools(){$('tsel').classList.toggle('on',!tool&&!erasing);$('tput').classList.toggle('on',typeof tool=='string');$('tera').classList.toggle('on',erasing)}
+function setTool(t,e=false){tool=t;erasing=e;tools();palette()}
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);document.activeElement.blur();const m=pt(e);hover=m;
+if(e.button){drag={pan:[e.clientX,e.clientY]};return}
+if(erasing){drag={erase:1};eraseAt(m);return}
+if(tool?.pack){const it=bag().find(i=>i.name==tool.pack);if(it)unpackBag(it,m);return}
+if(typeof tool=='object'&&tool){const a=tool.link,b=under(m);tool=null;if(b&&b!=a&&b[1]=='t65'){push();const n=Math.max(0,...objs().filter(q=>q.o[1]=='t65').flatMap(q=>[+q.o[3][0][0],+q.o[3][1][0]]))+1;a[3][0][0]=b[3][1][0]=n;a[3][1][0]=b[3][0][0]=n+1;note('Portals linked')}else note('Link cancelled');return}
+if(tool=='t45'){const p=objs().find(q=>q.o[1]=='t45');if(p){push();p.o[0][0]=step(m.x);p.o[0][1]=step(m.y);sel=[p.o];inspect();return}}
+if(tool){push();const o=add(tool,step(m.x),step(m.y));sel=[o];inspect();drag={size:o};return}
+if(sel.length==1){const p=local(sel[0],m);if(Math.abs(p.x-p.W)<8/cam.z&&Math.abs(p.y-p.H)<8/cam.z){push();drag={size:sel[0]};return}}
+const o=under(m);if(!o){sel=[];inspect();drag={box:m};return}
+if(!sel.includes(o))sel=[o];inspect();drag={m,before:snapshot(),at:sel.map(o=>[o,o[0][0],o[0][1]])}};
+cv.onpointermove=e=>{const m=hover=pt(e);if(!drag)return;
+if(drag.erase)eraseAt(m);else if(drag.pan){cam.x-=(e.clientX-drag.pan[0])/cam.z;cam.y-=(e.clientY-drag.pan[1])/cam.z;drag.pan=[e.clientX,e.clientY]}
+else if(drag.size){const w=drag.size[0],p=local(drag.size,m),dw=step(p.x-w[3]),dh=step(p.y-w[4]);if(w[3]+dw>=1&&dw){w[0]+=w[8]*dw*Math.cos(w[6]);w[1]+=w[8]*dw*Math.sin(w[6]);w[3]+=dw}if(w[4]+dh>=1&&dh){w[0]-=w[9]*dh*Math.sin(w[6]);w[1]+=w[9]*dh*Math.cos(w[6]);w[4]+=dh}}
+else if(drag.at){const dx=step(m.x-drag.m.x),dy=step(m.y-drag.m.y);if((dx||dy)&&!drag.moved){push(drag.before);drag.moved=1}for(const[o,x,y]of drag.at){o[0][0]=x+dx;o[0][1]=y+dy}}};
+cv.onpointerup=()=>{if(drag?.box){const a=drag.box,b=hover;sel=objs().filter(({o,l})=>{if($('solo').checked&&l[0]!=$('layer').value)return false;const w=o[0],x=w[0]-w[8]*w[3],y=w[1]-w[9]*w[4];return x>=Math.min(a.x,b.x)&&y>=Math.min(a.y,b.y)&&x+w[3]<=Math.max(a.x,b.x)&&y+w[4]<=Math.max(a.y,b.y)}).map(q=>q.o)}drag=null;inspect()};
+cv.onwheel=e=>{e.preventDefault();const m=pt(e);cam.z=Math.min(10,Math.max(.02,cam.z*(e.deltaY<0?1.15:.87)));cam.x=m.x-e.offsetX/cam.z;cam.y=m.y-e.offsetY/cam.z};
+function keys(e){keysDown[e.key.toLowerCase()]=true;if(!$('library').hidden||$('hist').open)return;if(playing){if(e.key=='Escape'){e.preventDefault();stop()}return}if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase(),c=e.ctrlKey||e.metaKey,n=e.shiftKey?10:1,d={arrowleft:[-n,0],arrowright:[n,0],arrowup:[0,-n],arrowdown:[0,n]}[k];
+if(c&&k=='z')$(e.shiftKey?'redo':'undo').click();else if(c&&k=='y')$('redo').click();else if(c&&k=='c')copy();else if(c&&k=='v'&&clip.length)paste(step(hover.x-clip[0].o[0][0]),step(hover.y-clip[0].o[0][1]));else if(c&&k=='d'){copy();paste(32,32)}else if(k=='delete'||k=='backspace')remove();else if(k=='escape'){sel=[];setTool(null);inspect()}else if(!c&&k=='v')setTool(null);else if(!c&&k=='b')setTool(picked);else if(!c&&k=='e')setTool(null,true);else if(d&&sel.length){push();sel.forEach(o=>{o[0][0]+=d[0];o[0][1]+=d[1]});inspect()}else return;e.preventDefault()}
+addEventListener('keydown',keys);
+const host=()=>lv.source||'Level 2';
+const globals=()=>F.cr_getC2Runtime().types_by_index.find(t=>t.plugin instanceof F.cr.plugins_.Globals&&t.instvar_sids.length>20).instances[0].instance_vars;let oldSkin;
+// the game's own Debug and ExtraHitboxes switches
+function hitboxes(){const want=$('mode').value=='Hitbox';if(want!=dbg){F.c2_callFunction('Debug > Toggle',[]);F.c2_callFunction('ExtraHitboxes > Toggle',[]);dbg=want}}
+async function start(j){playing=true;oldSkin??=globals()[8];globals()[8]=skin()?.skin??'';cv.hidden=true;$('play').textContent='■ Stop (Esc)';await F.ovoLevels.play(host(),rec?j:pack(j));setTimeout(()=>playing&&hitboxes(),600);$('game').focus();F.focus()}
+function stop(){playing=false;if(dbg){const m=$('mode').value;$('mode').value='Regular';hitboxes();$('mode').value=m}globals()[8]=oldSkin;oldSkin=undefined;cv.hidden=false;$('play').textContent='▶ Play';if(rec){const t=rec.take,target=rec.id2;cancelAnimationFrame(rec.id);rec=null;if(t.length>30){push();const o=objs().find(q=>q.o[2]==target)?.o;if(o){const[x,y]=[t[0][0][0],t[0][1][0]];o[0][0]=x;o[0][1]=y;o[6]=t.map(r=>[r[0][0]-x,r[1][0]-y,r[3][0],r[5][0]]);sel=[o];note('Ghost recorded. Drag it to move its route.')}}else note('Ghost too short, not saved');inspect()}
+F.ovoLevels.leave(host())}
+async function record(){if(playing)return;if(!holder())return note('Add a "Level name + ghost" object first');
+// record into the selected ghost, else an empty one, else a new one at the start point
+let o=sel.length==1&&sel[0][1]=='ghost'?sel[0]:objs().map(q=>q.o).find(q=>q[1]=='ghost'&&!q[6]);if(!o){push();const p=objs().find(q=>q.o[1]=='t45').o[0];o=add('ghost',p[0],p[1])}
+const j=pack(lv),all=j.layers.flatMap(l=>l[14]),p=all.find(q=>q[1]=='t45');[p[0][0],p[0][1]]=o[0];all.find(q=>q[1]=='t56')[3][1]=[''];j.ghosts=[];rec={take:[],id2:o[2]};await start(j);note('Recording. Play the route, then press Esc');let t0;
+const tape=()=>{if(!rec)return;rec.id=requestAnimationFrame(tape);const r=F.cr_getC2Runtime(),q=r.types_by_index.find(t=>t.name=='t45').instances.find(i=>!i.instance_vars[17]&&i.behavior_insts[0].enabled);if(q&&r.running_layout.name==host()){t0??=r.kahanTime.sum;while(rec.take.length<=(r.kahanTime.sum-t0)*60)rec.take.push([[q.x],[q.y],[0],[String(q.instance_vars[0])],[0],[q.instance_vars[2]]])}};tape()}
+$('rec').onclick=()=>{$('rec').blur();playing?stop():record()};
+$('play').onclick=()=>{$('play').blur();playing?stop():start(clone(lv))};
+// Library in IndexedDB. Every level autosaves into its own record.
+const db=new Promise((ok,no)=>{const r=indexedDB.open('ovo-builder',2);r.onupgradeneeded=()=>{for(const[n,k]of[['saves','name'],['levels','id']])if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n,{keyPath:k})};r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const tx=async(store,mode,run)=>{const t=(await db).transaction(store,mode),r=run(t.objectStore(store));return new Promise((ok,no)=>{t.oncomplete=()=>ok(r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const all=()=>tx('levels','readonly',s=>s.getAll()),get=id=>tx('levels','readonly',s=>s.get(id)),put=r=>tx('levels','readwrite',s=>s.put(r));
+let cur,saved='',folder='';
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const folders=()=>JSON.parse(localStorage.ovoFolders||'[]'),setFolders=a=>localStorage.ovoFolders=JSON.stringify([...new Set(a)]);
+function picture(){const keep={...cam},s=sel,t=$('trig').checked;sel=[];$('trig').checked=false;fit();draw(true);const c=document.createElement('canvas'),w=Math.min(cv.width,(lv.width+40)*cam.z),h=Math.min(cv.height,(lv.height+40)*cam.z);c.width=640;c.height=640*h/w;c.getContext('2d').drawImage(cv,0,0,w,h,0,0,c.width,c.height);cam=keep;sel=s;$('trig').checked=t;return c.toDataURL('image/jpeg',.7)}
+// A level's library name and the name shown inside it are always the same.
+const holderOf=j=>j.layers.flatMap(l=>l[14]).find(o=>o[1]=='t56');
+function named(j,name){const h=holderOf(j);if(h)h[3][0]=[name];
+// levels you made get a name sign above the start, once; delete it and it stays deleted
+if(!j.source&&!j.nameAdded){j.nameAdded=true;const all_=j.layers.flatMap(l=>l[14]),p=all_.find(o=>o[1]=='t45');let id=Math.max(...all_.map(q=>q[2]));const layer=j.layers.find(l=>l[0]=='Layer 0')||j.layers[0];
+// the game puts the name right under the level number, so both are needed (same spot as in Level 1)
+const sign=(t,dx,dy,w_,h)=>{if(!p||all_.some(o=>o[1]==t))return;const o=clone(P[t].def),w=o[0];w[0]=p[0][0]+dx+w[8]*w_;w[1]=p[0][1]+dy+w[9]*h;w[3]=w_;w[4]=h;o[2]=++id;layer[14].push(o)};
+sign('t64',-144,-216,300,117);sign('t68',-47,-83,112,112)}return j}
+async function rename(r,n){r.name=n;r.data=JSON.stringify(named(JSON.parse(r.data),n));r.versions.length&&(r.versions[0].pinned=true);await put(r);if(r.id==cur.id){cur=r;show(JSON.parse(r.data));saved='';await autosave()}}
+// Edits within two minutes share one version; "Save version" keeps one for good.
+async function autosave(pin){if(!cur||playing)return;const h=holder()?.[3][0][0];if(h)cur.name=h;const data=snapshot();if(data===saved&&!pin)return;const v=cur.versions,now=Date.now(),snap={time:now,from:now,data,picture:picture(),count:objs().length,pinned:!!pin};
+if(!pin&&v[0]&&!v[0].pinned&&now-v[0].from<120000)v[0]={...snap,from:v[0].from};else v.unshift(snap);v.splice(50);Object.assign(cur,{data,picture:snap.picture,updated:now});saved=data;
+try{await put(cur)}catch{saved='';note('Could not save: browser storage is full. Use Export.')}}
+async function openLevel(r){await autosave();r=await get(r.id)||r;cur=r;if(r.versions[0])r.versions[0].pinned=true;past=[];future=[];drag=null;tool=null;erasing=false;const j=JSON.parse(r.data),fresh=JSON.stringify(named(j,r.name))!==r.data;show(j);saved=fresh?'':snapshot();localStorage.ovoCurrent=r.id;$('library').hidden=true;tools()}
+async function create(j,name,into=''){delete j.slot;await openLevel({id:uid(),name,folder:into,created:Date.now(),data:JSON.stringify(j),versions:[],picture:''});saved='';await autosave()}
+async function nextName(){const n=new Set((await all()).map(r=>r.name));let i=1;while(n.has('Level '+i))i++;return 'Level '+i}
+const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const btn=(text,f,cls='')=>el('button',{textContent:text,onclick:f,className:cls});
+async function library(){if(playing)stop();await autosave();const box=$('library'),list=(await all()).sort((a,b)=>a.created-b.created);box.hidden=false;
+const head=el('div',{className:'head'},el('h2',{textContent:folder?'Library / '+folder:'Library'}));
+if(folder)head.append(btn('← All levels',()=>{folder='';library()}),btn('Rename folder',async()=>{const n=prompt('Folder name',folder)?.trim();if(!n||folders().includes(n))return;for(const r of list.filter(r=>r.folder==folder)){r.folder=n;await put(r);if(r.id==cur.id)cur.folder=n}setFolders(folders().map(f=>f==folder?n:f));folder=n;library()}),btn('Delete folder',async()=>{if(!confirm('Delete this folder? Its levels move to the main library.'))return;for(const r of list.filter(r=>r.folder==folder)){r.folder='';await put(r);if(r.id==cur.id)cur.folder=''}setFolders(folders().filter(f=>f!=folder));folder='';library()}));
+else head.append(btn('📁 New folder',()=>{const n=prompt('Folder name')?.trim();if(n){setFolders([...folders(),n]);library()}}));
+head.append(btn('✕ Close',()=>box.hidden=true,'close'));
+const grid=el('div',{className:'grid'});
+if(!folder)for(const f of folders())grid.append(el('button',{className:'card',onclick:()=>{folder=f;library()}},el('span',{className:'big',textContent:'📁'}),el('b',{textContent:f}),el('small',{textContent:list.filter(r=>r.folder==f).length+' levels'})));
+for(const r of list.filter(r=>(r.folder||'')==folder))grid.append(el('button',{className:'card',onclick:()=>detail(r)},el('img',{src:r.picture,alt:''}),el('b',{textContent:r.name}),el('small',{textContent:r.id==cur.id?'Open now':''})));
+grid.append(el('button',{className:'card add',title:'New level',onclick:async()=>create(await blank(),await nextName(),folder)},el('span',{className:'big',textContent:'+'}),el('b',{textContent:'New level'})));
+box.replaceChildren(head,grid)}
+function detail(r){const move=el('select',{onchange:async()=>{r.folder=move.value;await put(r);if(r.id==cur.id)cur.folder=r.folder;folder=r.folder;library()}},new Option('No folder',''),...folders().map(f=>new Option(f)));move.value=r.folder||'';
+$('library').replaceChildren(el('div',{className:'head'},el('h2',{textContent:r.name}),btn('✕',library,'close')),el('div',{className:'detail'},el('img',{src:r.picture,alt:'Preview'}),el('div',{},
+btn('▶ Play',async()=>{await openLevel(r);start(clone(lv))},'main'),btn('✎ Edit',()=>openLevel(r)),btn('🕘 Version history',()=>history(r)),
+btn('Rename',async()=>{const n=prompt('Level name',r.name)?.trim();if(!n)return;await rename(r,n);detail(await get(r.id))}),
+btn('Duplicate',async()=>{await create(JSON.parse(r.data),r.name+' copy',r.folder);library()}),el('label',{},'Folder ',move),
+btn('Delete',async()=>{if(!confirm('Delete "'+r.name+'" and its history?'))return;const was=r.id==cur.id;if(was)cur=null;await tx('levels','readwrite',s=>s.delete(r.id));if(was){const next=(await all())[0];if(next)await openLevel(next);else await create(await blank(),'Level 1')}library()},'danger'))))}
+async function history(r){r=await get(r.id);const box=$('hist');box.replaceChildren(el('h3',{textContent:'Version history of "'+r.name+'"'}),btn('Close',()=>box.close()),...r.versions.map((v,i)=>el('div',{},el('p',{textContent:(i?'':'Latest: ')+new Date(v.time).toLocaleString()+' · '+v.count+' objects'}),el('img',{src:v.picture,style:'max-width:100%;border:1px solid #999;display:block'}),
+btn('Play this version',async()=>{box.close();await openLevel(r);start(JSON.parse(v.data))}),btn('Restore',async()=>{box.close();await openLevel(r);push();show(JSON.parse(v.data));await autosave(true);note('Version restored. The one before it is still in history.')}))));box.showModal()}
+$('lib').onclick=()=>{folder=cur.folder||'';library()};
+$('save').onclick=async()=>{if(playing)return note('Stop playing first');await autosave(true);note('Version saved')};
+$('new').onclick=async()=>create(await blank(),await nextName(),cur.folder);
+$('load').onchange=async e=>{const n=e.target.value;e.target.value='';if(n){const j=await F.ovoLevels.read(n);await create(j,holderOf(j)?.[3][0][0]||'Level '+n+' copy',cur.folder)}};
+setInterval(()=>{if(!cur||drag)return;autosave();$('title').textContent=cur.name+(playing?'':saved===snapshot()?' · saved':' · saving…')},1500);
+addEventListener('beforeunload',e=>{if(cur&&saved!==snapshot()){autosave();e.preventDefault();e.returnValue=''}});
+// first run: bring over anything saved by earlier versions
+async function begin(){if(!(await all()).length){const add_=(name,versions)=>put({id:uid(),name,folder:'',created:Date.now(),data:versions[0].data,picture:versions[0].picture,versions});
+for(const s of await tx('saves','readonly',s=>s.getAll()))await add_(s.name,s.versions.map(v=>({...v,from:v.time,pinned:true})));
+const old=JSON.parse(localStorage.ovoLevels||'{}'),have=new Set((await all()).map(r=>r.name));if(localStorage.ovoDraft)old['Last draft']=JSON.parse(localStorage.ovoDraft);
+for(const[n,j]of Object.entries(old))if(!have.has(n)&&j?.format=='ovo-level-2')await add_(n,[{time:Date.now(),data:JSON.stringify(j),picture:'',count:0,pinned:true}])}
+const r=await get(localStorage.ovoCurrent||'')||(await all())[0];if(r)await openLevel(r);else await create(await blank(),'Level 1')}
+const download=(j,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(j)]));a.download=n;a.click()};
+$('exp').onclick=()=>{download(pack(lv),'level'+host().split(' ')[1]+'.json');dirty=false};
+const STOCK={t54:'Solid',t70:'Solid',t59:'Solid',t62:'Solid',t50:'Spike',t61:'SpikeWhite',t47:'Flag',t48:'JumpThrough',t55:'GroundPoundSolid',t51:'SolidRed',t58:'RocketLauncher',t46:'JumpBoost',t65:'Portal',t49:'Text'};
+$('crash').onclick=()=>{const layers={},lost=new Set();let player,z=0;for(const{o,l}of objs()){const w=o[0],x={x:w[0],y:w[1],width:w[3],height:w[4],angle:w[6],zIndex:z++},t=STOCK[o[1]];if(o[1]=='t45'){player={x:w[0],y:w[1],layer:'Layer 0',instVars:{}};continue}if(!t){lost.add(name(o[1]));continue}const v=o[3].map(a=>a[0]);if(t=='Portal')x.instVars=Object.fromEntries(['ID','Target','ForceAngle','ForcedAngle','ForceSpeed','ForcedSpeed','InversePortal'].map((k,i)=>[k,v[i]]));if(t=='JumpBoost')x.instVars={Force:v[0],SetDecelerationToZero:v[1]};if(t=='Text')x.extra={text:label(o),fontSize:12,fontFace:'Arial',horizontalAlign:'left',verticalAlign:'top',wordWrapMode:'word',lineHeight:0};const n=/Background|Layer/.test(l[0])?l[0]:'Layer 0';((layers[n]??={})[t]??=[]).push(x)}
+download({layout:{width:lv.width,height:lv.height,name:'level'},player,layers},'crash-test.json');note(lost.size?'Not supported there: '+[...lost].join(', '):'Exported')};
+$('imp').onclick=()=>$('file').click();
+$('file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{let j=JSON.parse(await f.text());if(j.format!='ovo-level-2')j=await convert(j);await create(j,holderOf(j)?.[3][0][0]||f.name.replace(/\.json$/i,''),cur.folder)}catch(x){note('Could not import: '+x.message)}};
+// files made with the previous editor
+async function convert(old){const j=await blank(),back=Object.fromEntries(Object.entries(STOCK).reverse().map(([a,b])=>[b,a])),all=j.layers.find(l=>l[0]=='Layer 0')[14],lost=[];j.width=old.layout.width;j.height=old.layout.height;const p=all.find(o=>o[1]=='t45');p[0][0]=old.player.x;p[0][1]=old.player.y;let id=1e6;
+for(const types of Object.values(old.layers))for(const[k,a]of Object.entries(types))for(const s of a){const t=P[k]?k:back[k];if(!t){lost.push(k);continue}const o=clone(P[t].def);o[2]=id++;Object.assign(o[0],{0:s.x,1:s.y,3:s.width,4:s.height,6:s.angle||0});const v=s.instVars&&Object.values(s.instVars);if(v?.length==o[3].length)o[3]=v.map(q=>[typeof q=='boolean'?+q:q]);if(s.bp?.length==o[4].length)o[4]=s.bp;if(t=='t49'&&s.extra?.text){o[3][2]=[''];o[5][3]=s.extra.text}all.push(o)}
+if(lost.length)alert('Not converted: '+[...new Set(lost)].join(', '));return j}
+$('tsel').onclick=()=>setTool(null);$('tput').onclick=()=>setTool(picked);$('tera').onclick=()=>setTool(null,true);$('grid').onclick=()=>{grid=!grid;$('grid').classList.toggle('on',grid)};$('zi').onclick=()=>cam.z*=1.25;$('zo').onclick=()=>cam.z*=.8;
+$('undo').onclick=()=>time(past,future);$('redo').onclick=()=>time(future,past);$('fit').onclick=fit;$('q').oninput=palette;
+const boot=setInterval(async()=>{const w=$('game').contentWindow,r=w.cr_getC2Runtime?.();if(!r?.running_layout||r.isloadingAssets||!w.ovoLevels)return;clearInterval(boot);F=w;w.addEventListener('keydown',keys,true);let flying;setInterval(()=>{const r=w.cr_getC2Runtime(),on=playing&&$('mode').value=='No clip',p=flying||r.types_by_index.find(t=>t.name=='t45').instances.find(i=>!i.instance_vars[17]&&i.behavior_insts[0].enabled);if(!on){if(flying){flying.behavior_insts[0].enabled=true;flying.collisionsEnabled=true;flying=null}return}if(!p)return;flying=p;p.behavior_insts[0].enabled=false;p.collisionsEnabled=false;const k=keysDown;p.x+=8*(!!(k.arrowright||k.d)-!!(k.arrowleft||k.a));p.y+=8*(!!(k.arrowdown||k.s)-!!(k.arrowup||k.w));p.set_bbox_changed();r.redraw=true},16);
+const d=await w.ovoLevels.data;try{F.lang=(await(await fetch('languages.json')).json()).data['en-us']}catch{}
+for(let n=1;n<=99;n++){if(!d[5].some(l=>l[0]=='Level '+n))continue;$('load').add(new Option('Level '+n,n));for(const l of(await w.ovoLevels.read(n)).layers)for(const o of l[14]){if(P[o[1]]||/^t(3[4-9]|4[0-4])$/.test(o[1]))continue;const t=d[3].find(t=>t[0]==o[1]);NAMES[o[1]]||=(t[7]?.[0]?.[7]?.[0]?.[0]||t[6]?.[0]||'').match(/images\/([a-z0-9_]+)/i)?.[1];P[o[1]]={def:clone(o),tile:t[6]?.[0],fr:t[7]?.[0]?.[7]?.[0]}}}
+skins=(await(await fetch('skins.json')).json()).filter(s=>!s.hidden);skins.forEach((s,i)=>$('skin').add(new Option(s.name,i)));$('skin').value=localStorage.ovoSkin||0;$('skin').onchange=()=>{localStorage.ovoSkin=$('skin').value;$('skin').blur();if(playing)globals()[8]=skin().skin};$('mode').onchange=()=>{$('mode').blur();if(playing)hitboxes()};
+w.addEventListener('keyup',e=>keysDown[e.key.toLowerCase()]=false,true);
+for(const L of d[5])for(const y of L[6])for(const q of y[14]){const t=d[3][q[1]];if(META[t[0]]&&!P[t[0]])P[t[0]]={def:clone([q[0],t[0],...q.slice(2)]),tile:t[6]?.[0],fr:t[7]?.[0]?.[7]?.[0]};if(P[t[0]])NAMES[t[0]]||=(t[7]?.[0]?.[7]?.[0]?.[0]||t[6]?.[0]||'').match(/images\/([a-z0-9_]+)/i)?.[1]}
+tools();P.ghost={def:newGhost()};palette();await begin();$('play').disabled=false;$('play').textContent='▶ Play';draw()},200);
